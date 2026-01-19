@@ -1,66 +1,42 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any, Callable, Iterable
-
-
-ContentBlock = dict[str, Any]
-Message = dict[str, Any]
-
-
-ToolFn = Callable[[dict[str, Any]], tuple[str, str | None]]
-
-
-@dataclass(frozen=True)
-class ToolDefinition:
-    name: str
-    description: str
-    input_schema: dict[str, Any]
-    function: ToolFn
+from typing import Any
 
 
 class Agent:
     """
-    Minimal tool-using agent.
+    Tool-using agent.
 
-    The model client is expected to have:
-      client.messages.create(model=..., max_tokens=..., messages=[...], tools=[...]) -> response
+    Implement this class according to EXERCISE.md.
 
-    Where response.content is a list of ContentBlock dicts in this exercise protocol.
+    The model client interface:
+        response = client.messages.create(
+            model=str,
+            max_tokens=int,
+            messages=[...],
+            tools=[...]
+        )
+        # response.content is a list of content blocks
+
+    You must design:
+    - How tools are represented (the structure passed to __init__)
+    - How to look up and execute tools
+    - Context compaction when conversation exceeds max_context_messages
     """
 
-    def __init__(self, client: Any, tools: Iterable[ToolDefinition], *, model: str = "fake-model", max_tokens: int = 256):
-        self.client = client
-        self.tools = list(tools)
-        self.model = model
-        self.max_tokens = max_tokens
-
-    def _tool_specs(self) -> list[dict[str, Any]]:
-        """Return tool specs for the model call (name/description/input_schema)."""
-        return [
-            {"name": t.name, "description": t.description, "input_schema": t.input_schema}
-            for t in self.tools
-        ]
-
-    def _execute_tool_use(self, tool_use: ContentBlock) -> ContentBlock:
-        """
-        Execute a single tool_use ContentBlock and return a tool_result ContentBlock.
-
-        tool_use shape:
-          {"type":"tool_use","id":str,"name":str,"input":dict}
-        """
-        # TODO: implement per EXERCISE.md
+    def __init__(
+        self,
+        client: Any,
+        tools,
+        *,
+        model: str = "fake-model",
+        max_tokens: int = 256,
+        max_context_messages: int = 10,
+    ):
         raise NotImplementedError
 
-    def _call_model(self, conversation: list[Message]) -> list[ContentBlock]:
-        """Call the model client and return the assistant content blocks."""
-        # TODO: implement (should use self.model/self.max_tokens, pass messages + tool specs)
-        raise NotImplementedError
-
-    def run_turn(self, conversation: list[Message], user_text: str) -> list[Message]:
+    def run_turn(self, conversation: list[dict], user_text: str) -> list[dict]:
         """
-        Run one user turn, including any tool-chaining, returning the updated conversation.
+        Run one user turn, including any tool chaining, and return the updated conversation.
         """
-        # TODO: implement per EXERCISE.md
         raise NotImplementedError
-
