@@ -4,25 +4,7 @@ from typing import Any
 
 
 class Agent:
-    """
-    Tool-using agent.
-
-    Implement this class according to EXERCISE.md.
-
-    The model client interface:
-        response = client.messages.create(
-            model=str,
-            max_tokens=int,
-            messages=[...],
-            tools=[...]
-        )
-        # response.content is a list of content blocks
-
-    You must design:
-    - How tools are represented (the structure passed to __init__)
-    - How to look up and execute tools
-    - Context compaction when conversation exceeds max_context_messages
-    """
+    """Tool-using agent. See EXERCISE.md for requirements."""
 
     def __init__(
         self,

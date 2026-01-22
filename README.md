@@ -1,6 +1,4 @@
-### agent0
-
-This repo contains a small agent loop prototype (`main.py`) and an interview exercise.
+## agent0
 
 ### Interview exercise
 

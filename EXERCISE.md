@@ -1,28 +1,24 @@
 ### Agent Fundamentals Exercise (60 minutes)
 
-You are implementing a **tool-using agent** from scratch. This exercise is intentionally small and **offline**: we provide a fake model client in tests that emits deterministic responses.
+Implement a **tool-using agent** from scratch. This exercise is offline: we provide a fake model client in tests that emits deterministic responses.
 
 ### Goal
 
-Design and implement:
-- **A tool registration system** - how tools are defined and made available to the agent
-- **An agent loop** that:
-  - sends conversations to a model client
-  - detects and executes tool calls
-  - feeds tool results back to the model
-  - stops when appropriate
-- **Context compaction** - the agent must limit conversation size
+Build an agent that can:
+- Register and execute tools
+- Maintain a conversation with a model
+- Handle the tool-use loop until completion
+- Manage context size
 
 ### Constraints
 
 - **Timebox**: 60 minutes
-- **No network calls**: your solution must pass tests without API keys
+- **No network calls**: tests run without API keys
 - **Do not change the tests**
-- You may add helper classes, functions, or modules as you see fit
 
 ### What you are given
 
-**Model client interface** (see `tests/fakes.py`):
+**A fake model client** (`tests/fakes.py`) that behaves like the Anthropic SDK:
 ```python
 response = client.messages.create(
     model=str,
@@ -30,24 +26,36 @@ response = client.messages.create(
     messages=[...],
     tools=[...]
 )
-# response.content is a list of content blocks
 ```
 
-**Message protocol** (use Python dicts):
-- **Message**: `{"role": "user" | "assistant", "content": [ContentBlock, ...]}`
-- **ContentBlock** (one of):
-  - Text: `{"type": "text", "text": str}`
-  - Tool use: `{"type": "tool_use", "id": str, "name": str, "input": dict}`
-  - Tool result: `{"type": "tool_result", "tool_use_id": str, "content": str, "is_error": bool}`
-
-**Tool spec format** (what the model expects in the `tools` parameter):
+**Sample conversation** showing the message protocol:
 ```python
-{"name": str, "description": str, "input_schema": dict}
+[
+    {"role": "user", "content": [{"type": "text", "text": "What is 2+2?"}]},
+    {"role": "assistant", "content": [
+        {"type": "text", "text": "I'll calculate that."},
+        {"type": "tool_use", "id": "call_1", "name": "calculator", "input": {"expr": "2+2"}}
+    ]},
+    {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "call_1", "content": "4", "is_error": False}
+    ]},
+    {"role": "assistant", "content": [{"type": "text", "text": "The answer is 4."}]}
+]
+```
+
+**Tool input format** (what tests pass to you):
+```python
+tools = [
+    (name, description, input_schema, callable),
+    ...
+]
+# callable(input: dict) -> tuple[str, str | None]
+# Returns (result, error) where error is None on success
 ```
 
 ### What you must implement
 
-Open `agent_exercise.py`. You must implement the `Agent` class with this signature:
+Create an `Agent` class in `agent_exercise.py`:
 
 ```python
 class Agent:
@@ -55,51 +63,28 @@ class Agent:
         ...
 
     def run_turn(self, conversation: list[dict], user_text: str) -> list[dict]:
+        """
+        Process a user message and return the updated conversation.
+
+        The agent should call the model, execute any requested tools,
+        and continue until the model produces a final response.
+
+        The conversation passed to the model must never exceed
+        max_context_messages. How you enforce this is up to you.
+        """
         ...
 ```
 
-**Tool input format** (what the tests pass to you):
-```python
-tools = [
-    (name: str, description: str, input_schema: dict, function),
-    ...
-]
-# function(input: dict) -> tuple[str, str | None]
-# Returns (result, error) where error is None on success
-```
+### Design considerations
 
-**You must design:**
-- How to store and look up tools internally
-- How to execute tools when the model requests them
-- How to compact context when it exceeds `max_context_messages`
-- The internal architecture of your Agent class
+You will need to decide:
 
-### Behavior requirements
+- How tools are stored and looked up
+- How the agent loop detects completion
+- How tool execution errors are surfaced to the model
+- How context compaction works when conversations grow long
 
-1. **User message**: Append user input as a message with a single text block
-2. **Model call**: Call the model with messages and tool specs
-3. **Tool execution**: If the model returns `tool_use` blocks:
-   - Execute each tool in order
-   - Return results as `tool_result` blocks in a user message
-   - Call the model again (repeat until no tool calls)
-4. **Stop condition**: Return when assistant message has no `tool_use` blocks
-
-**Error handling:**
-- Unknown tool name: `tool_result` with `is_error=True`, content `"tool not found"`
-- Tool returns error: `is_error=True`, content = the error string
-- Tool raises exception: `is_error=True`, content = `str(exception)`
-
-**Context compaction:**
-- The conversation passed to the model must never exceed `max_context_messages` messages (default: 10)
-- When the limit would be exceeded, compact older messages while preserving the most recent context
-- The compaction strategy is up to you (truncation, summarization placeholder, sliding window, etc.)
-
-### How we score
-
-- **Architecture (30%)**: tool registration design, class structure, separation of concerns
-- **Loop correctness (30%)**: tool chaining, stop conditions, error handling
-- **Compaction (20%)**: correctly limits context size, reasonable strategy
-- **Code quality (20%)**: readable, minimal complexity, good naming
+The tests define correct behavior. Run `pytest -v` to see what's expected.
 
 ### Running
 
@@ -107,3 +92,9 @@ tools = [
 pytest -q
 ```
 
+### Evaluation
+
+- **Architecture (40%)**: Clean separation of concerns. Appropriate abstractions - neither too clever nor too naive.
+- **Correctness (30%)**: All tests pass. Edge cases handled.
+- **Context management (15%)**: Compaction works. Strategy is defensible.
+- **Code quality (15%)**: Readable. Minimal complexity. Sensible naming.
